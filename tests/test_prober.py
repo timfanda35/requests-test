@@ -132,6 +132,15 @@ def test_probe_records_proxies_from_env(monkeypatch, session):
     assert any("proxy.example.com:8080" in v for v in r.proxies_used.values())
 
 
+def test_probe_redirect_not_followed(session):
+    with _patch_get(session, return_value=_FakeResponse(301, headers={"Location": "https://example.com/new", "Content-Type": "text/plain"})):
+        r = probe("https://example.com/old", timeout=5, session=session)
+    assert r.ok is True
+    assert r.classification == "redirect"
+    assert r.status_code == 301
+    assert "https://example.com/new" in r.diagnostic_hint
+
+
 def test_probe_to_dict_is_serializable(session):
     with _patch_get(session, return_value=_FakeResponse(200)):
         r = probe("https://example.com", timeout=5, session=session)

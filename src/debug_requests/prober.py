@@ -160,7 +160,7 @@ def probe(
 
     start = time.perf_counter()
     try:
-        response = session.get(url, timeout=timeout, allow_redirects=True)
+        response = session.get(url, timeout=timeout, allow_redirects=False)
     except Exception as exc:
         elapsed_ms = (time.perf_counter() - start) * 1000.0
         classification, hint = _classify_exception(exc)
@@ -191,11 +191,17 @@ def probe(
 
     elapsed_ms = (time.perf_counter() - start) * 1000.0
     status = response.status_code
-    ok = response.ok
-    if ok:
+    if 300 <= status < 400:
+        ok = True
+        classification = "redirect"
+        location = response.headers.get("Location", "")
+        hint = f"HTTP {status} redirect to {location}." if location else f"HTTP {status} redirect (no Location header)."
+    elif response.ok:
+        ok = True
         classification = "ok"
         hint = f"Reachable; HTTP {status}."
     else:
+        ok = False
         classification = "http_error"
         hint = (
             f"Reachable but HTTP {status}. The network path is fine; the target "
